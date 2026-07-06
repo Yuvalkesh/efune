@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<!--
+  efune form template — expectations-alignment questionnaire (Hebrew, RTL)
+  Placeholders use {{DOUBLE_BRACES}}. The /efune skill (or you, by hand) replaces:
+    {{CLIENT_NAME}}         client company name
+    {{BUILDER_NAMES}}       your name(s), e.g. "יובל & איתמר"
+    {{DATE}}                issue date, DD.MM.YYYY
+    {{CALL_META}}           e.g. "מבוסס על שיחת ההיכרות מ-23.06 (שמות המשתתפים)"
+    {{DOMAIN}}              client field/industry, pre-filled from call
+    {{SIZE}}                headcount/teams/structure, pre-filled from call
+    {{DECISION_MAKER}}      who signs the budget
+    {{SECTOR_LEADS}}        relevant department leads
+    {{SYSTEMS_ROWS}}        repeated .sys blocks, one per system heard on the call
+    {{USE_CASES_JS}}        JS array of use cases heard on the call (see script)
+    {{RECOMMENDED_START}}   your recommended first agent, one sentence
+    {{TIMELINE_TEXT}}       your delivery window for a first agent
+    {{PRICING_TEXT}}        your pricing orders of magnitude
+    {{DEADLINE_TEXT}}       soft deadline, e.g. "עד שלישי או רביעי הקרוב"
+    ENDPOINT (in script)    where submissions POST to (Vercel fn / Formspree / etc.)
+-->
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex,nofollow" />
+<title>שאלון תיאום ציפיות · הטמעת סוכני AI ב-{{CLIENT_NAME}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --primary:#2947E4; --primary-deep:#1E3A8A; --primary-soft:#EEF1FE; --primary-tint:#F7F9FF;
+    --bg:#FFFFFF; --border:#E6EAF5; --border-strong:#D1D9F0;
+    --text:#0B1437; --text-muted:#5B6B8F; --text-subtle:#8A96B4;
+    --gold:#C79A3A;
+    --shadow-md:0 1px 3px rgba(41,71,228,.06), 0 8px 24px rgba(41,71,228,.08);
+    --shadow-lg:0 2px 6px rgba(41,71,228,.08), 0 20px 40px rgba(41,71,228,.12);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:'Heebo','Inter',sans-serif;
+    background:#ECEFF8; color:var(--text);
+    padding:40px 16px; line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:880px;margin:0 auto}
+
+  .sheet{
+    background:var(--bg); border-radius:24px; box-shadow:var(--shadow-lg);
+    overflow:hidden; position:relative;
+  }
+  .sheet::before{
+    content:""; position:absolute; inset:0 0 auto 0; height:6px;
+    background:linear-gradient(90deg,var(--primary-deep),var(--primary));
+  }
+
+  header{padding:54px 56px 38px;border-bottom:1px solid var(--border)}
+  .kicker{
+    display:inline-block; font-size:13px; font-weight:700; letter-spacing:.02em;
+    color:var(--primary); background:var(--primary-soft);
+    padding:6px 14px; border-radius:999px; margin-bottom:18px;
+  }
+  h1{font-size:34px;font-weight:900;color:var(--primary-deep);line-height:1.18;letter-spacing:-.01em}
+  .lead-meta{margin-top:14px;font-size:15px;color:var(--text-muted)}
+  .lead-meta b{color:var(--text);font-weight:700}
+  .lead-meta .sep{color:var(--text-subtle);margin:0 6px}
+
+  .callout{
+    margin-top:24px; background:var(--primary-tint); border:1px solid var(--border);
+    border-radius:16px; padding:20px 22px; font-size:15.5px; color:var(--text);
+  }
+  .callout + .callout{margin-top:14px}
+  .callout h4{font-size:15px;font-weight:800;color:var(--primary-deep);margin-bottom:8px}
+  .callout ul{list-style:none;margin:0;padding:0}
+  .callout li{position:relative;padding-right:20px;margin:6px 0;color:var(--text-muted);font-size:15px}
+  .callout li::before{content:"";position:absolute;right:4px;top:11px;width:7px;height:7px;border-radius:50%;background:var(--primary)}
+  .callout li b{color:var(--text);font-weight:700}
+  .time-pill{
+    display:inline-flex;align-items:center;gap:7px;margin-top:6px;
+    font-family:'Inter',sans-serif;font-size:13.5px;font-weight:700;color:var(--primary-deep);
+    background:#fff;border:1px solid var(--border-strong);border-radius:999px;padding:5px 13px;
+  }
+
+  section{padding:40px 56px;border-bottom:1px solid var(--border)}
+  .sec-head{display:flex;align-items:flex-start;gap:14px;margin-bottom:6px}
+  .sec-num{
+    flex:0 0 auto;width:38px;height:38px;border-radius:11px;
+    background:var(--primary);color:#fff;font-family:'Inter',sans-serif;font-weight:800;font-size:16px;
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 4px 12px rgba(41,71,228,.30);
+  }
+  .sec-head h2{font-size:23px;font-weight:900;color:var(--primary-deep);line-height:1.25}
+  .sec-sub{margin:2px 0 26px 0;padding-right:52px;font-size:15px;color:var(--text-muted)}
+
+  .field{margin-bottom:18px}
+  .field:last-child{margin-bottom:0}
+  label.lbl{display:block;font-size:15px;font-weight:700;color:var(--text);margin-bottom:7px}
+  .lbl .q-num{color:var(--primary);font-family:'Inter',sans-serif;font-weight:800;margin-left:7px}
+  .tag{
+    display:inline-block;font-size:11.5px;font-weight:700;font-family:'Heebo';
+    padding:2px 9px;border-radius:999px;margin-right:8px;vertical-align:middle;
+  }
+  .tag.pre{background:var(--primary-soft);color:var(--primary)}
+  .tag.todo{background:#FFF4E0;color:#B5821B}
+  input[type=text],input[type=email],textarea,select{
+    width:100%;font-family:inherit;font-size:15.5px;color:var(--text);
+    background:#fff;border:1.5px solid var(--border-strong);border-radius:12px;
+    padding:12px 15px;transition:border-color .15s, box-shadow .15s;
+  }
+  textarea{resize:vertical;min-height:84px;line-height:1.55}
+  input::placeholder,textarea::placeholder{color:var(--text-subtle)}
+  input:focus,textarea:focus,select:focus{
+    outline:none;border-color:var(--primary);box-shadow:0 0 0 4px var(--primary-soft);
+  }
+  .field.todo input,.field.todo textarea{background:#FFFDF8;border-color:#EAD9AE}
+  .field.todo input:focus,.field.todo textarea:focus{border-color:var(--gold);box-shadow:0 0 0 4px #FBF1D8}
+  .hint{margin-top:6px;font-size:13px;color:var(--text-subtle)}
+
+  .sys{
+    display:grid;grid-template-columns:1fr 1.1fr;gap:18px;align-items:start;
+    padding:16px 18px;border:1px solid var(--border);border-radius:14px;margin-bottom:12px;
+    background:var(--primary-tint);
+  }
+  .sys-info .name{font-size:16px;font-weight:800;color:var(--primary-deep)}
+  .sys-info .use{font-size:14px;color:var(--text-muted);margin-top:3px}
+  .sys-input label{display:block;font-size:12.5px;font-weight:700;color:#B5821B;margin-bottom:6px}
+  .sys-input input{padding:10px 13px;font-size:14.5px}
+  .sys.other{background:#FFFDF8;border-color:#EAD9AE;grid-template-columns:1fr 1fr}
+
+  .uc{
+    border:1.5px solid var(--border);border-radius:14px;padding:16px 18px;margin-bottom:12px;
+    transition:border-color .15s, background .15s; background:#fff;
+  }
+  .uc.on{border-color:var(--primary);background:var(--primary-tint)}
+  .uc-top{display:flex;align-items:flex-start;gap:12px}
+  .uc-idx{
+    flex:0 0 auto;width:28px;height:28px;border-radius:8px;background:var(--primary-soft);
+    color:var(--primary);font-family:'Inter';font-weight:800;font-size:14px;
+    display:flex;align-items:center;justify-content:center;margin-top:1px;
+  }
+  .uc.on .uc-idx{background:var(--primary);color:#fff}
+  .uc-text{flex:1;font-size:15px;color:var(--text);line-height:1.5}
+  .uc-text .reco{display:inline-block;font-size:11.5px;font-weight:800;color:#0E7A52;background:#DEF7EC;padding:2px 8px;border-radius:999px;margin-right:6px}
+  .uc-controls{
+    display:flex;flex-wrap:wrap;align-items:center;gap:18px;margin-top:14px;padding-right:40px;
+  }
+  .pain-grp{display:flex;align-items:center;gap:8px}
+  .pain-grp .cap{font-size:13px;font-weight:700;color:var(--text-muted)}
+  .pain-dots{display:flex;gap:5px}
+  .pain-dots input{position:absolute;opacity:0;width:0;height:0}
+  .pain-dots label{
+    width:30px;height:30px;border-radius:8px;border:1.5px solid var(--border-strong);
+    display:flex;align-items:center;justify-content:center;cursor:pointer;
+    font-family:'Inter';font-weight:700;font-size:14px;color:var(--text-muted);
+    background:#fff;transition:all .12s;
+  }
+  .pain-dots label:hover{border-color:var(--primary)}
+  .pain-dots input:checked + label{background:var(--primary);border-color:var(--primary);color:#fff}
+  .first-grp{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:700;color:var(--text-muted)}
+  .first-grp input{width:17px;height:17px;accent-color:var(--primary);cursor:pointer}
+  .first-grp label{cursor:pointer}
+
+  .info-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px}
+  .info-card{
+    background:var(--primary-tint);border:1px solid var(--border);border-radius:14px;padding:16px 18px;
+  }
+  .info-card.full{grid-column:1 / -1}
+  .info-card .ic-label{font-size:13px;font-weight:800;color:var(--primary);margin-bottom:5px;display:flex;align-items:center;gap:7px}
+  .info-card .ic-label .ico{font-size:15px}
+  .info-card p{font-size:14.5px;color:var(--text-muted);line-height:1.5}
+  .info-card p b{color:var(--text);font-weight:700}
+
+  .steps{display:flex;flex-direction:column;gap:12px}
+  .step{display:flex;align-items:flex-start;gap:14px}
+  .step-num{
+    flex:0 0 auto;width:32px;height:32px;border-radius:50%;background:var(--primary);color:#fff;
+    font-family:'Inter';font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;
+    box-shadow:0 4px 10px rgba(41,71,228,.28);
+  }
+  .step p{font-size:15px;color:var(--text);padding-top:5px}
+
+  .strip{
+    background:var(--primary-deep);color:#fff;border-radius:14px;padding:16px 20px;
+    font-size:15px;display:flex;align-items:center;gap:11px;margin-top:6px;
+  }
+  .strip .dot{width:9px;height:9px;border-radius:50%;background:#7FA0FF;flex:0 0 auto}
+  .strip b{color:#C7D6FF;font-weight:700}
+
+  .submit-sec{padding:38px 56px 46px;text-align:center}
+  .submit-sec .who{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:24px;text-align:right}
+  button.send{
+    font-family:'Heebo';font-size:18px;font-weight:800;color:#fff;cursor:pointer;
+    background:linear-gradient(90deg,var(--primary-deep),var(--primary));
+    border:none;border-radius:14px;padding:16px 48px;width:100%;
+    box-shadow:0 10px 24px rgba(41,71,228,.30);transition:transform .12s, box-shadow .12s;
+  }
+  button.send:hover{transform:translateY(-1px);box-shadow:0 14px 30px rgba(41,71,228,.38)}
+  button.send:disabled{opacity:.6;cursor:default;transform:none}
+  .send-note{margin-top:14px;font-size:13.5px;color:var(--text-subtle)}
+
+  .done{display:none;text-align:center;padding:70px 40px}
+  .done.show{display:block}
+  .done .check{width:74px;height:74px;border-radius:50%;background:#DEF7EC;color:#0E7A52;font-size:38px;display:flex;align-items:center;justify-content:center;margin:0 auto 22px}
+  .done h2{font-size:26px;font-weight:900;color:var(--primary-deep);margin-bottom:10px}
+  .done p{font-size:16px;color:var(--text-muted);max-width:440px;margin:0 auto}
+
+  .foot{text-align:center;padding:22px;font-size:13px;color:var(--text-subtle)}
+  .foot b{color:var(--text-muted);font-weight:700}
+
+  @media(max-width:680px){
+    body{padding:20px 10px}
+    header,section,.submit-sec{padding-left:24px;padding-right:24px}
+    h1{font-size:27px}
+    .sys,.info-grid,.submit-sec .who{grid-template-columns:1fr}
+    .sec-sub{padding-right:0}
+    .uc-controls{padding-right:0;gap:14px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="sheet" id="sheet">
+
+    <form id="form" novalidate>
+
+      <header>
+        <span class="kicker">שאלון תיאום ציפיות</span>
+        <h1>הטמעת סוכני AI ב-{{CLIENT_NAME}}</h1>
+        <div class="lead-meta">
+          מוגש על ידי <b>{{BUILDER_NAMES}}</b>
+          <span class="sep">·</span> עבור <b>{{CLIENT_NAME}}</b>
+          <span class="sep">·</span> {{DATE}}
+        </div>
+        <div class="lead-meta" style="margin-top:4px;font-size:14px">
+          {{CALL_META}}
+        </div>
+
+        <div class="callout">
+          <h4>מה זה המסמך</h4>
+          שאלון קצר שמטרתו לתאם ציפיות ולתת לכם הצעת מחיר. זה לא אפיון פתרון מלא. את האפיון אנחנו מובילים אחרי שנצא לדרך. אנחנו מטמיעים סוכנים בתוך המערכות הקיימות שלכם, לא בונים מערכת חדשה, ולכן השאלון קצר בכוונה.
+          <div style="margin-top:10px;font-weight:600;color:var(--text)">מה אנחנו צריכים מכם, בגדול: את הכאב ואת המערכות. את הפתרון אנחנו מביאים.</div>
+        </div>
+
+        <div class="callout">
+          <h4>איך ממלאים</h4>
+          <ul>
+            <li>רוב השדות כבר מולאו מהשיחה. עברו, <b>אשרו</b>, ותקנו ישירות בתוך השדה אם משהו לא מדויק.</li>
+            <li>מה שמסומן <b>להשלמה</b> ממתין לתשובה קצרה מכם.</li>
+            <li>בסוף לוחצים <b>שליחה</b> והכול מגיע אלינו אוטומטית.</li>
+          </ul>
+          <span class="time-pill">⏱ זמן מילוי משוער: כ-10 דקות</span>
+        </div>
+      </header>
+
+      <!-- חלק א -->
+      <section>
+        <div class="sec-head">
+          <div class="sec-num">א</div>
+          <h2>פרטי החברה</h2>
+        </div>
+        <p class="sec-sub">מולא מראש. אשרו או תקנו.</p>
+
+        <div class="field">
+          <label class="lbl">שם החברה <span class="tag pre">מולא מראש</span></label>
+          <input type="text" name="company_name" value="{{CLIENT_NAME}}" />
+        </div>
+        <div class="field">
+          <label class="lbl">תחום <span class="tag pre">מולא מראש</span></label>
+          <input type="text" name="domain" value="{{DOMAIN}}" />
+        </div>
+        <div class="field">
+          <label class="lbl">גודל <span class="tag pre">מולא מראש</span></label>
+          <input type="text" name="size" value="{{SIZE}}" />
+        </div>
+        <div class="field">
+          <label class="lbl">בעל ההחלטה <span class="tag pre">מולא מראש</span></label>
+          <input type="text" name="decision_maker" value="{{DECISION_MAKER}}" />
+        </div>
+        <div class="field">
+          <label class="lbl">מובילי מחלקות <span class="tag pre">מולא מראש</span></label>
+          <input type="text" name="sector_leads" value="{{SECTOR_LEADS}}" />
+        </div>
+        <div class="field todo">
+          <label class="lbl">איש קשר טכני <span class="tag todo">להשלמה</span></label>
+          <input type="text" name="tech_contact" placeholder="מי מחזיק את הגישות וההרשאות למערכות?" />
+        </div>
+      </section>
+
+      <!-- חלק ב -->
+      <section>
+        <div class="sec-head">
+          <div class="sec-num">ב</div>
+          <h2>המערכות שלכם</h2>
+        </div>
+        <p class="sec-sub">אשרו את השורות שמולאו, והשלימו מי מחזיק גישה. הוסיפו מערכת אם חסר.</p>
+
+        <!-- {{SYSTEMS_ROWS}} — one .sys block per system heard on the call. Example row: -->
+        {{SYSTEMS_ROWS}}
+        <!--
+        <div class="sys">
+          <div class="sys-info"><div class="name">שם המערכת</div><div class="use">למה היא משמשת אצל הלקוח (מתוך השיחה)</div></div>
+          <div class="sys-input"><label>מי מחזיק גישה?</label><input type="text" name="sys_NAME" placeholder="שם / תפקיד" /></div>
+        </div>
+        -->
+        <div class="sys other">
+          <div class="sys-input"><label>מערכת נוספת (אם יש)</label><input type="text" name="sys_other_name" placeholder="שם המערכת" /></div>
+          <div class="sys-input"><label>מי מחזיק גישה?</label><input type="text" name="sys_other_access" placeholder="שם / תפקיד" /></div>
+        </div>
+      </section>
+
+      <!-- חלק ג -->
+      <section>
+        <div class="sec-head">
+          <div class="sec-num">ג</div>
+          <h2>הכאב</h2>
+        </div>
+        <p class="sec-sub">זה הלב. ספרו לנו איפה הכי כואב, ואנחנו נתרגם את זה לפתרון.</p>
+
+        <div class="field todo">
+          <label class="lbl"><span class="q-num">1.</span> מה הכי גוזל זמן או הכי מתסכל בתפעול היומיומי? <span class="tag todo">להשלמה</span></label>
+          <textarea name="pain_time" placeholder="כתבו בחופשיות, אין צורך בניסוח מושלם"></textarea>
+        </div>
+        <div class="field todo">
+          <label class="lbl"><span class="q-num">2.</span> איפה דברים נופלים בין הכיסאות היום? <span class="tag todo">להשלמה</span></label>
+          <textarea name="pain_gaps" placeholder="פניות שנשכחות, מידע שלא עובר, עדכונים שלא קורים..."></textarea>
+        </div>
+        <div class="field todo">
+          <label class="lbl"><span class="q-num">3.</span> אם היינו פותרים דבר אחד החודש, מה הוא? <span class="tag todo">להשלמה</span></label>
+          <textarea name="pain_one_thing" placeholder="הדבר האחד שהיה משנה לכם את היומיום"></textarea>
+        </div>
+      </section>
+
+      <!-- חלק ד -->
+      <section>
+        <div class="sec-head">
+          <div class="sec-num">ד</div>
+          <h2>מאיפה מתחילים</h2>
+        </div>
+        <p class="sec-sub">אלה ה-Use Cases שעלו בשיחה. דרגו כמה כל אחד כואב (1 עד 5), בחרו 1 עד 3 הכואבים ביותר, וסמנו את זה שהיינו רוצים להתחיל ממנו. ההמלצה שלנו: להתחיל קטן, סוכן אחד ומחלקה אחת, לבנות אמון, ולהרחיב משם.</p>
+
+        <div id="ucList"></div>
+
+        <div class="strip"><span class="dot"></span><span>ההמלצה שלנו: <b>{{RECOMMENDED_START}}</b> כצעד ראשון. קטן, מדיד, ובונה אמון מהר.</span></div>
+      </section>
+
+      <!-- חלק ה -->
+      <section>
+        <div class="sec-head">
+          <div class="sec-num">ה</div>
+          <h2>אילוצים, תקציב וציר זמן</h2>
+        </div>
+        <p class="sec-sub">מולא מראש מהשיחה. שתי שאלות בלבד אליכם.</p>
+
+        <div class="info-grid">
+          <div class="info-card">
+            <div class="ic-label"><span class="ico">🔑</span> בעלות על הקוד וה-IP</div>
+            <p>שלכם לחלוטין. תוכלו להמשיך לפתח ולחבר כלים לבד.</p>
+          </div>
+          <div class="info-card">
+            <div class="ic-label"><span class="ico">⏳</span> ציר זמן לסוכן ראשון</div>
+            <p>{{TIMELINE_TEXT}}</p>
+          </div>
+          <div class="info-card full">
+            <div class="ic-label"><span class="ico">₪</span> סדרי גודל של תמחור</div>
+            <p>{{PRICING_TEXT}}</p>
+          </div>
+        </div>
+
+        <div class="field todo">
+          <label class="lbl">טווח תקציב גס שנוח לכם לפרויקט הראשון? <span class="tag todo">להשלמה</span></label>
+          <input type="text" name="budget_range" placeholder="למשל: עד 20 אלף, 20 עד 40 אלף, גמיש..." />
+        </div>
+        <div class="field todo">
+          <label class="lbl">עדיפות בין עלות חד-פעמית לבין חודשית? <span class="tag todo">להשלמה</span></label>
+          <select name="cost_preference">
+            <option value="">בחרו עדיפות</option>
+            <option value="חד-פעמית">מעדיפים עלות חד-פעמית</option>
+            <option value="חודשית">מעדיפים עלות חודשית / מנוי</option>
+            <option value="גמיש">גמישים, פתוחים לשמוע</option>
+          </select>
+        </div>
+      </section>
+
+      <!-- חלק ו -->
+      <section>
+        <div class="sec-head">
+          <div class="sec-num">ו</div>
+          <h2>מה אנחנו פותרים עבורכם</h2>
+        </div>
+        <p class="sec-sub">כדי שלא תצטרכו לחשוב על זה. אין כאן מה למלא, רק להיות רגועים.</p>
+
+        <div class="info-grid">
+          <div class="info-card">
+            <div class="ic-label"><span class="ico">🧪</span> סביבת בדיקות</div>
+            <p>עובדים בסביבה ייעודית עם הרשאות מוגבלות, בלי לגעת ב-production. מסדרים את זה תוך כדי תנועה.</p>
+          </div>
+          <div class="info-card">
+            <div class="ic-label"><span class="ico">🔌</span> הטמעה במערכות קיימות</div>
+            <p>לא בונים מערכת stand-alone. משלבים את הסוכן בכלים שכבר יש לכם. זו העבודה הכי טבעית עבורנו.</p>
+          </div>
+          <div class="info-card">
+            <div class="ic-label"><span class="ico">🔒</span> פרטיות</div>
+            <p>עובדים על backend ו-metadata בלבד, ולא מתחברים ל-production בלי אישור מפורש שלכם.</p>
+          </div>
+          <div class="info-card">
+            <div class="ic-label"><span class="ico">🏷️</span> בעלות</div>
+            <p>הקוד וה-IP נשארים אצלכם, נקודה.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- מה קורה אחרי -->
+      <section>
+        <div class="sec-head">
+          <div class="sec-num">→</div>
+          <h2>מה קורה אחרי</h2>
+        </div>
+        <p class="sec-sub">שלושה צעדים פשוטים מכאן ועד הסוכן הראשון.</p>
+        <div class="steps">
+          <div class="step"><div class="step-num">1</div><p>אתם ממלאים את השדות ולוחצים שליחה. אפשר {{DEADLINE_TEXT}}.</p></div>
+          <div class="step"><div class="step-num">2</div><p>אנחנו חוזרים עם תוכנית פעולה, Milestones, והצעת מחיר.</p></div>
+          <div class="step"><div class="step-num">3</div><p>שיחת תיאום קצרה לאישור הכיוון, ויוצאים לדרך עם הפרויקט הראשון.</p></div>
+        </div>
+      </section>
+
+      <!-- submit -->
+      <div class="submit-sec">
+        <div class="who">
+          <div class="field" style="margin-bottom:0">
+            <label class="lbl">מי ממלא את הטופס?</label>
+            <input type="text" name="submitter_name" placeholder="שם מלא" />
+          </div>
+          <div class="field" style="margin-bottom:0">
+            <label class="lbl">אימייל ליצירת קשר</label>
+            <input type="email" name="submitter_email" placeholder="name@company.com" />
+          </div>
+        </div>
+        <button type="submit" class="send" id="sendBtn">שליחת הטופס ←</button>
+        <div class="send-note">הכול פתוח להתפלפלות משותפת. אם יש שאלה תוך כדי, פשוט כתבו לנו.</div>
+      </div>
+
+    </form>
+
+    <div class="done" id="done">
+      <div class="check">✓</div>
+      <h2>קיבלנו. תודה!</h2>
+      <p>התשובות שלכם הגיעו אלינו. נחזור אליכם עם תוכנית פעולה, Milestones, והצעת מחיר. אם בא לכם להוסיף משהו, פשוט כתבו לנו.</p>
+    </div>
+
+  </div>
+  <div class="foot">תיאום ציפיות · {{CLIENT_NAME}} <b>×</b> AI · {{DATE}}</div>
+</div>
+
+<script>
+  /* ====== capture endpoint ======
+     Options:
+     1. Vercel serverless function at /api/submit that writes to Airtable / Google Sheet
+     2. Formspree: "https://formspree.io/f/XXXX"
+     3. Any webhook (Make, Zapier, n8n) that accepts JSON POST
+  */
+  const ENDPOINT = "/api/submit";
+
+  /* ---- use cases heard on the call ----
+     {{USE_CASES_JS}} — replace with the client's actual use cases. Format:
+     {n:1, reco:true, t:"תיאור ה-use case. (העלה שם-מי-שהציע)"},
+     Mark reco:true ONLY on the one you recommend starting with.
+  */
+  const USE_CASES = [
+    {{USE_CASES_JS}}
+  ];
+
+  const ucList = document.getElementById('ucList');
+  USE_CASES.forEach(uc=>{
+    const dots = [1,2,3,4,5].map(v=>
+      `<input type="radio" id="uc${uc.n}_p${v}" name="uc${uc.n}_pain" value="${v}"><label for="uc${uc.n}_p${v}">${v}</label>`
+    ).join('');
+    const reco = uc.reco ? '<span class="reco">מומלץ ראשון</span>' : '';
+    ucList.insertAdjacentHTML('beforeend', `
+      <div class="uc" id="ucBox${uc.n}">
+        <div class="uc-top">
+          <div class="uc-idx">${uc.n}</div>
+          <div class="uc-text">${reco}${uc.t}</div>
+        </div>
+        <div class="uc-controls">
+          <div class="pain-grp">
+            <span class="cap">כמה כואב?</span>
+            <div class="pain-dots">${dots}</div>
+          </div>
+          <div class="first-grp">
+            <input type="radio" id="first${uc.n}" name="uc_first" value="${uc.n}">
+            <label for="first${uc.n}">מתחילים מכאן</label>
+          </div>
+        </div>
+      </div>`);
+  });
+
+  document.querySelectorAll('.pain-dots input').forEach(inp=>{
+    inp.addEventListener('change', e=>{
+      const n = e.target.name.match(/\d+/)[0];
+      document.getElementById('ucBox'+n).classList.add('on');
+    });
+  });
+
+  const form = document.getElementById('form');
+  const btn  = document.getElementById('sendBtn');
+
+  form.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    btn.disabled = true;
+    btn.textContent = 'שולח...';
+
+    const data = new FormData(form);
+    const payload = {};
+    for (const [k,v] of data.entries()){ payload[k] = v; }
+
+    try{
+      const res = await fetch(ENDPOINT, {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify(payload)
+      });
+      const out = await res.json().catch(()=>({ok:false}));
+      if (!res.ok || !out.ok) throw new Error('save failed');
+
+      document.getElementById('form').style.display='none';
+      const done = document.getElementById('done');
+      done.classList.add('show');
+      window.scrollTo({top:0, behavior:'smooth'});
+    }catch(err){
+      btn.disabled=false;
+      btn.textContent='שליחת הטופס ←';
+      alert('הייתה תקלה בשליחה. נסו שוב, או פשוט השיבו לנו במייל.');
+    }
+  });
+</script>
+</body>
+</html>
